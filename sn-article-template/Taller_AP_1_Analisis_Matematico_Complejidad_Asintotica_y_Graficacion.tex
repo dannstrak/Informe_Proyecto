@@ -148,6 +148,28 @@ Para fundamentar este análisis teórico del rendimiento computacional, se consi
 
 En el marco de este Taller de Aprendizaje Práctico-Experimental, el presente documento tiene como objetivo aplicar los conceptos de eficiencia algorítmica para evaluar el rendimiento de tres fragmentos de código iterativos escritos en el lenguaje de programación Java. A través de este ejercicio, se busca establecer una relación clara entre el diseño interno de cada algoritmo y su respuesta ante el crecimiento continuo de los datos de entrada.
 
+\subsection{Algoritmos de recorrido y análisis estructural}
+
+Sobre el núcleo de grafos se desarrolló un conjunto de algoritmos que
+permiten explorar el grafo y analizar su estructura. Esta parte del
+proyecto comprende cinco funcionalidades:
+
+\begin{enumerate}
+    \item Recorrido en anchura (BFS, \textit{Breadth-First Search}).
+    \item Recorrido en profundidad (DFS, \textit{Depth-First Search}).
+    \item Detección de ciclos.
+    \item Verificación de conectividad.
+    \item Identificación de nodos aislados.
+\end{enumerate}
+
+Los algoritmos trabajan directamente sobre los objetos \texttt{Grafo},
+\texttt{Nodo} y \texttt{Arista} del núcleo, sin duplicarlos ni modificarlos.
+Cada algoritmo devuelve sus resultados mediante estructuras de datos
+(listas y diccionarios) en lugar de imprimirlos, de modo que la interfaz
+gráfica pueda construir las tablas de BFS y DFS, resaltar el recorrido y
+mostrar las rutas calculadas. La lectura de archivos y la validación de
+datos, así como la interfaz, quedan fuera de este módulo.
+
 \section{Results}\label{sec2}
 
 \subsection{Implementación del núcleo de grafos}
@@ -707,6 +729,130 @@ Los resultados teóricos permiten identificar las diferencias
 existentes entre ambas representaciones en términos de
 consumo de memoria y eficiencia temporal.
 
+\subsection{Análisis de complejidad de los algoritmos de recorrido}
+
+Además de la notación ya definida, se utilizan los siguientes símbolos:
+
+\begin{itemize}
+    \item $\Delta$: grado máximo del grafo no dirigido.
+    \item $c$: número de componentes conexas.
+    \item $\delta(s,v)$: distancia mínima, en número de aristas, entre $s$ y $v$.
+    \item $d[v]$ y $f[v]$: tiempos de descubrimiento y de finalización de $v$ en DFS.
+    \item $\pi[v]$: padre de $v$ en el árbol de recorrido.
+    \item $\mu$: número ciclomático del grafo.
+\end{itemize}
+
+\subsubsection{Vista no dirigida del grafo}
+
+La clase \texttt{Grafo} almacena cada arista en un solo sentido
+(\texttt{origen} $\rightarrow$ \texttt{destino}). Como el proyecto trabaja
+con grafos no dirigidos, se construye una vecindad simétrica. Una conexión
+entre $u$ y $v$ existe si al menos una de las aristas $(u,v)$ o $(v,u)$ está
+activa:
+
+\begin{equation}
+    \{u,v\} \in E' \iff \text{activa}(u,v) \,\lor\, \text{activa}(v,u)
+\end{equation}
+
+Se recorren las aristas salientes de cada nodo y, para evitar duplicados, se
+comprueba la pertenencia en la lista de vecinos, que cuesta $O(\Delta)$ por
+arista. Por tanto:
+
+\begin{equation}
+    T_{\text{vista}}(|V|,|E|) = O(|V| + |E|\cdot\Delta) \le O(|V|\cdot|E|),
+    \qquad S_{\text{vista}} = O(|V| + |E|)
+\end{equation}
+
+\subsubsection{Complejidad de BFS}
+
+BFS descubre cada vértice una sola vez y examina cada conexión dos veces
+(una desde cada extremo):
+
+\begin{equation}
+    T_{\text{BFS}} = O(|V| + |E|)
+\end{equation}
+
+La distancia de cada vértice alcanzado cumple $d[v] = d[\pi[v]] + 1$ y
+coincide con $\delta(s,v)$. La reconstrucción de la ruta hacia $v$ sigue los
+padres y cuesta $O(\delta(s,v))$. Como cada fila de la tabla guarda una copia
+de la cola (hasta $|V|$ elementos) y hay a lo sumo $2|V|$ filas, registrar la
+tabla añade $O(|V|^2)$ en el peor caso:
+
+\begin{equation}
+    T_{\text{BFS+tabla}} = O(|V|^2 + |E|)
+\end{equation}
+
+\subsubsection{Complejidad de DFS}
+
+El DFS se implementó de forma iterativa para evitar el límite de recursión de
+Python en grafos grandes. El recorrido base también cuesta
+$O(|V| + |E|)$. Cada vértice recibe un tiempo de descubrimiento y uno de
+finalización, y se cumple:
+
+\begin{equation}
+    1 \le d[v] < f[v] \le 2|V|
+\end{equation}
+
+Por cada evento se guarda una copia de la pila ($O(|V|)$) y de la lista de
+vecinos. Como hay $2|V|$ eventos y la suma de los grados es $2|E|$:
+
+\begin{equation}
+    T_{\text{DFS+tablas}} = O(|V|^2 + |E|)
+\end{equation}
+
+\subsubsection{Complejidad de la detección de ciclos}
+
+Se emplea un DFS iterativo que recuerda el padre de cada nodo. Una conexión
+hacia un nodo ya visitado que no es el padre ni un hijo es una arista de
+retroceso, lo que implica un ciclo. Un bucle ($v,v$) también se considera
+ciclo. El número de ciclos independientes se obtiene con el número
+ciclomático:
+
+\begin{equation}
+    \mu = |E'| - |V| + c
+\end{equation}
+
+donde $|E'|$ es el número de aristas no dirigidas distintas. El grafo es un
+bosque si y solo si $\mu = 0$. El costo es:
+
+\begin{equation}
+    T_{\text{ciclos}} = O(|V| + |E|)
+\end{equation}
+
+\subsubsection{Complejidad de conectividad y nodos aislados}
+
+Las componentes conexas se obtienen lanzando un BFS desde cada nodo no
+visitado. El grafo es conexo si y solo si $c = 1$. Un nodo es aislado si no
+tiene ninguna conexión activa con otro nodo (los bucles se ignoran), lo que
+equivale a grado $0$. Ambas operaciones cuestan $O(|V| + |E|)$.
+
+\subsubsection{Comparación de complejidades de los algoritmos}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Algoritmo} & \textbf{Tiempo} & \textbf{Espacio} \\
+\hline
+Vista no dirigida & $O(|V| + |E|\cdot\Delta)$ & $O(|V| + |E|)$ \\
+\hline
+BFS (recorrido) & $O(|V| + |E|)$ & $O(|V|)$ \\
+\hline
+BFS (con tabla) & $O(|V|^2 + |E|)$ & $O(|V|^2)$ \\
+\hline
+DFS (recorrido) & $O(|V| + |E|)$ & $O(|V|)$ \\
+\hline
+DFS (con tablas) & $O(|V|^2 + |E|)$ & $O(|V|^2)$ \\
+\hline
+Detección de ciclos & $O(|V| + |E|)$ & $O(|V| + |E|)$ \\
+\hline
+Conectividad y aislados & $O(|V| + |E|)$ & $O(|V| + |E|)$ \\
+\hline
+\end{tabular}
+\caption{Complejidad de los algoritmos de recorrido y análisis estructural
+(sin contar la construcción de la vista no dirigida).}
+\label{tab:complejidad_recorridos}
+\end{table}
 
 \section{Methods}\label{sec11}
 
@@ -753,6 +899,122 @@ especializadas en la implementación de grafos, permitiendo
 mantener el control sobre las estructuras de almacenamiento
 y las operaciones realizadas.
 
+\subsection{Diseño e implementación de los algoritmos de recorrido}
+
+\subsubsection{Organización del módulo}
+
+Los algoritmos se implementaron en un paquete nuevo, \texttt{recorridos},
+ubicado al mismo nivel que \texttt{modelos}, sin modificar los archivos del
+núcleo. Cada script tiene una responsabilidad única:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|p{9cm}|}
+\hline
+\textbf{Archivo} & \textbf{Responsabilidad} \\
+\hline
+\texttt{vista\_no\_dirigida.py} & Construye la vecindad simétrica a partir de
+\texttt{Grafo} y valida el nodo inicial. \\
+\hline
+\texttt{bfs.py} & Clase \texttt{BFS}: tabla paso a paso, distancias,
+padres y reconstrucción de rutas. \\
+\hline
+\texttt{dfs.py} & Clase \texttt{DFS}: tiempos de descubrimiento y
+finalización, pila y las dos tablas de resultados. \\
+\hline
+\texttt{ciclos.py} & Clase \texttt{DetectorCiclos}. \\
+\hline
+\texttt{conectividad.py} & Clase \texttt{AnalizadorConectividad}:
+conectividad, componentes y nodos aislados. \\
+\hline
+\end{tabular}
+\caption{Estructura del paquete \texttt{recorridos}.}
+\label{tab:archivos_recorridos}
+\end{table}
+
+\subsubsection{Integración con el núcleo de grafos}
+
+Antes de programar se analizó el código del núcleo y se detectó que
+\texttt{Grafo} almacena las aristas en un solo sentido, mientras que el
+proyecto exige grafos no dirigidos. Para no depender de cómo se carguen los
+datos, el módulo \texttt{vista\_no\_dirigida.py} concentra todo el acceso a
+\texttt{Grafo} (mediante \texttt{nodos}, \texttt{obtener\_aristas\_salientes}
+y \texttt{cantidad\_nodos}) y entrega una vecindad simétrica con estas reglas:
+
+\begin{itemize}
+    \item Solo se consideran aristas activas, igual que \texttt{obtener\_vecinos}.
+    \item Una conexión existe si al menos un sentido está activo.
+    \item Las aristas $A \rightarrow B$ y $B \rightarrow A$ cuentan como una
+    sola conexión, por lo que no generan ciclos falsos.
+    \item Los bucles se consideran ciclos y no cuentan como conexión para
+    determinar los nodos aislados.
+\end{itemize}
+
+Si el núcleo cambia, solo debe actualizarse este módulo.
+
+\subsubsection{Recorrido BFS}
+
+La clase \texttt{BFS} utiliza una cola (\texttt{collections.deque}). El método
+\texttt{ejecutar} devuelve un objeto \texttt{ResultadoBFS} con el orden de
+visita, las distancias, los padres, las aristas del árbol, los nodos no
+alcanzados y la tabla del recorrido. Cada fila de la tabla contiene los
+campos \texttt{paso}, \texttt{fo} (frente de la cola), \texttt{accion}
+(descubrimiento de un nodo con su distancia) y \texttt{fi} (final de la
+cola). Además guarda el contenido completo de la cola.
+
+Las rutas se reconstruyen siguiendo los padres desde el destino hasta el
+nodo inicial. El método \texttt{ruta\_entre} entrega la etiqueta
+$d_{AD} = k$, la ruta y su distancia:
+
+\begin{verbatim}
+bfs = BFS(grafo)
+bfs.ruta_entre("A", "D")
+# {'etiqueta': 'dAD = 2', 'ruta': ['A','B','D'], 'texto': 'A-B-D', ...}
+\end{verbatim}
+
+\subsubsection{Recorrido DFS}
+
+La clase \texttt{DFS} es iterativa: usa una pila de iteradores sobre los
+vecinos de cada nodo, lo que conserva el orden del DFS recursivo. Produce un
+objeto \texttt{ResultadoDFS} con las dos tablas solicitadas:
+
+\begin{itemize}
+    \item \textbf{Tabla 1 (DFS):} una fila por cada unidad de tiempo, con las
+    columnas Tiempo, Descubre, Finaliza, Padre, Pila (de la base al tope) y
+    Vecinos.
+    \item \textbf{Tabla 2 (DFS d/f):} una fila por vértice, con Vértice,
+    Padre, Descubrimiento, Finaliza y Descubre/Finaliza (por ejemplo
+    \texttt{1/8}).
+\end{itemize}
+
+Por defecto se recorre solo la componente del nodo inicial y el resto queda
+en \texttt{no\_alcanzados}. Con \texttt{recorrer\_todo=True} se obtiene el
+bosque DFS completo.
+
+\subsubsection{Detección de ciclos}
+
+\texttt{DetectorCiclos} aplica un DFS iterativo que registra el padre de cada
+nodo. Al hallar una arista de retroceso, reconstruye el ciclo siguiendo los
+padres y lo devuelve cerrado (por ejemplo \texttt{[A, B, D, C, A]}). El
+resultado incluye además el número ciclomático $\mu = |E'| - |V| + c$.
+
+\subsubsection{Conectividad y nodos aislados}
+
+\texttt{AnalizadorConectividad} calcula las componentes conexas con BFS y
+determina que el grafo es conexo cuando existe una sola. También devuelve la
+lista de nodos aislados y un mensaje descriptivo. Se adoptó la convención de
+que el grafo vacío no es conexo.
+
+\subsubsection{Casos especiales y pruebas}
+
+Se consideraron los siguientes casos: grafo vacío (se lanza un error claro
+en BFS y DFS; ciclos y conectividad responden sin fallar), grafo de un solo
+vértice, nodos aislados, grafos desconectados, nodo inicial inexistente
+(\texttt{ValueError}) y aristas inactivas. Se creó el script
+\texttt{demo\_algoritmos.py}, que construye un grafo de ejemplo con aristas
+cargadas en sentidos distintos y verifica los resultados mediante
+\texttt{assert}.
+
 \section{Discussion}\label{sec12}
 \subsection{Análisis de las representaciones del grafo}
 
@@ -787,6 +1049,40 @@ principal para la ejecución de los algoritmos de recorrido,
 manteniendo la matriz como estructura secundaria para el
 análisis comparativo de rendimiento.
 
+\subsection{Decisiones de diseño de los algoritmos de recorrido}
+
+\textbf{Grafo no dirigido sobre una estructura dirigida.}
+El núcleo almacena las aristas en un solo sentido, por lo que usar
+directamente \texttt{obtener\_vecinos} habría producido recorridos
+incorrectos si el archivo de entrada solo incluía $A \rightarrow B$. La vista
+no dirigida resuelve esto y hace que los resultados no dependan de cómo se
+cargó el grafo. Su costo es el recorrido adicional para construirla, que
+domina frente al de los algoritmos cuando el grado máximo es alto.
+
+\textbf{Resultados estructurados.}
+Ningún algoritmo utiliza \texttt{print()}. Todos devuelven listas y
+diccionarios con claves definidas, y cada tabla se acompaña de una constante
+con sus columnas (por ejemplo \texttt{COLUMNAS\_TABLA\_DFS}). Esto permite
+que la interfaz construya las tablas sin conocer los detalles internos de los
+algoritmos.
+
+\textbf{Coherencia de las tablas.}
+Las tablas se generan durante la ejecución del algoritmo y no se calculan
+después, por lo que reflejan exactamente el recorrido realizado.
+
+\textbf{Costo de las tablas.}
+Guardar una copia de la cola o de la pila en cada evento eleva el costo a
+$O(|V|^2)$ en el peor caso. Se aceptó porque la finalidad del proyecto es
+mostrar el detalle paso a paso; si solo se necesitara el recorrido, el costo
+sería lineal.
+
+\textbf{Dependencia de las convenciones.}
+El orden de visita sigue el de la lista de adyacencia, y se ofrece la opción
+\texttt{ordenar\_vecinos} para obtener orden alfabético. Las columnas FO y FI
+se interpretaron como el primer y último elemento de la cola. Para que una
+conexión desaparezca de la vista, deben desactivarse ambos sentidos de la
+arista.
+
  \section{Conclusion}\label{sec13}
 La implementación del núcleo de grafos permitió establecer
 una estructura de datos capaz de representar una red
@@ -806,6 +1102,15 @@ Asimismo, la construcción modular de las clases
 una base reutilizable para la integración de los algoritmos
 de conectividad, caminos mínimos, flujo máximo y optimización
 contemplados en el proyecto integrador.
+
+Se implementaron los algoritmos BFS, DFS, detección de ciclos, conectividad
+e identificación de nodos aislados sobre el núcleo de grafos, sin modificar
+sus clases. La vista no dirigida permitió trabajar con grafos no dirigidos
+sobre una estructura que guarda las aristas en un solo sentido. Los
+resultados se entregan como estructuras de datos listas para que la interfaz
+construya las tablas de BFS y DFS, resalte los recorridos y muestre las rutas.
+Los recorridos tienen complejidad $O(|V| + |E|)$, y el registro detallado de
+las tablas la eleva a $O(|V|^2 + |E|)$ en el peor caso.
 
 \section*{Declarations}
 
